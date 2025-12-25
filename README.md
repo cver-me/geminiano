@@ -18,7 +18,7 @@ L'idea nasce dal [Project Vend](https://www.anthropic.com/research/project-vend-
 
 ### Project Vend: Il Contesto
 
-Nel "Project Vend", Anthropic ha creato un negozio gestito interamente da un'AI di nome "Claudius". I risultati sono stati interessanti ma imperfetti: l'AI faticava a decidere i prezzi, si faceva manipolare dai clienti (che ottenevano sconti assurdi) e aveva persino crisi d'identità. Nella fase due, con strumenti migliori e un "CEO AI" a supervisionarlo, le cose sono migliorate, ma la tendenza dell'AI a _compiacere l'utente_ rimaneva un punto debole.
+In "Project Vend", Anthropic ha creato un negozio gestito interamente da un'AI di nome "Claudius". I risultati sono stati interessanti ma imperfetti: l'AI faticava a decidere i prezzi, si faceva manipolare dai clienti (che ottenevano sconti assurdi) e aveva persino crisi d'identità. Nella fase due, con strumenti migliori e un "CEO AI" a supervisionarlo, le cose sono migliorate, ma la tendenza dell'AI a _compiacere l'utente_ rimaneva un punto debole.
 
 La lezione è chiara: c'è ancora un grosso divario tra un'AI "capace" e una "robusta", specialmente quando servono negoziazione e giudizio critico.
 
@@ -34,7 +34,7 @@ Geminiano affronta un problema diverso: la **conformità fiscale** (compliance).
 | Rischio abusi      | Clienti che "tirano" il prezzo | Minimo (è un tool per uso proprio) |
 | Conseguenze errori | Perdita di soldi               | Sanzioni fiscali                   |
 
-La domanda quindi cambia: non "l'AI sa fare business?", ma **"qual è il giusto equilibrio tra l'intelligenza spesso imprevedibile dell'AI e la rigidità ferrea delle leggi fiscali?"**
+La domanda quindi cambia: non "l'AI sa fare business?", ma **"qual è il giusto equilibrio tra la flessibilità dell'AI e la rigidità delle leggi fiscali?"**
 
 L'agente deve essere flessibile per:
 
@@ -60,99 +60,102 @@ Il risultato è un sistema ibrido: l'LLM (l'intelligenza artificiale) gestisce i
 
 ---
 
-## Come funziona "sotto il cofano"
+## Architettura del Sistema
 
-Geminiano usa un agente centrale chiamato **ChatConductor** che orchestra tutto. È basato su Gemini 3 Flash e usa il pattern `ToolLoopAgent` di [AI SDK v6](https://ai-sdk.dev/).
+Il core del sistema è **ChatConductor**, un agente orchestratore basato su Gemini 3 Flash che implementa il pattern `ToolLoopAgent` di [AI SDK v6](https://ai-sdk.dev/).
 
-### I Principi di Design
+### Principi Architetturali
 
-1.  **Un solo "cervello"**: Un unico agente gestisce tutto, dalle domande generiche all'emissione delle fatture.
-2.  **Niente calcoli a mente**: L'AI non "immagina" i numeri. Usa strumenti specifici per ogni calcolo, garantendo precisione assoluta.
-3.  **Tu hai l'ultima parola**: L'AI prepara il lavoro, ma per le operazioni che modificano i dati (es. emettere una fattura) serve sempre il tuo "OK".
-4.  **Regole codificate**: Tutte le operazioni sono verificate contro un file di configurazione ("rulepack") che contiene le regole del regime forfettario.
+1.  **Orchestrazione Centralizzata**: Un singolo agente gestisce l'intero ciclo di vita delle richieste, dal parsing del linguaggio naturale all'esecuzione di workflow complessi (es. emissione fattura).
+2.  **Determinismo Computazionale**: L'LLM delega ogni operazione logico-matematica a strumenti (tools) deterministici. Questo elimina le allucinazioni su calcoli fiscali e verifiche di conformità.
+3.  **Human-in-the-Loop**: Le operazioni di scrittura (side-effects) sono protette da gate di approvazione. L'agente propone un'azione strutturata (preview), ma l'esecuzione richiede conferma esplicita.
+4.  **Validazione Policy-Driven**: Ogni operazione è validata a runtime contro un "rulepack" versionato, garantendo la conformità alle normative vigenti indipendentemente dal prompt dell'utente.
 
-### Modalità Operative
+### Contesti di Esecuzione
 
-L'agente cambia "cappello" in base a cosa deve fare:
+L'agente adatta il proprio comportamento e il set di strumenti disponibili in base al contesto operativo (Mode Switching):
 
-| Modalità  | Scopo                                                        | Strumenti Disponibili                                 |
-| --------- | ------------------------------------------------------------ | ----------------------------------------------------- |
-| `general` | Rispondere a domande, calcolare tasse, mostrare la dashboard | Tutti                                                 |
-| `invoice` | Creare una nuova fattura                                     | Ricerca clienti, anteprima fattura, emissione fattura |
-| `import`  | Importare file XML esistenti                                 | Importazione XML, controllo stato                     |
-
----
-
-## Gli Strumenti (Tools)
-
-L'agente non "sa" le cose, le "chiede" a degli strumenti specializzati. Questi si dividono in tre categorie:
-
-### 1. Strumenti di Lettura (Sicuri)
-
-Leggono i dati senza toccare nulla. L'agente può usarli liberamente.
-
-| Strumento                 | Cosa fa                                                     |
-| ------------------------- | ----------------------------------------------------------- |
-| `get_state`               | Ti dice quanto hai fatturato e incassato quest'anno         |
-| `get_dashboard`           | Genera il riassunto che vedi in home                        |
-| `get_rulepack`            | Consulta le regole del forfettario (limiti, aliquote, ecc.) |
-| `get_profile`             | Legge i tuoi dati (P.IVA, ATECO, ecc.)                      |
-| `profile_readiness_check` | Controlla se hai configurato tutto il necessario            |
-| `clients_list/search`     | Cerca nella tua rubrica clienti                             |
-
-### 2. Strumenti di Calcolo (Deterministici)
-
-Fanno i conti. Sono precisi al centesimo e non sbagliano mai.
-
-| Strumento              | Cosa fa                                                   |
-| ---------------------- | --------------------------------------------------------- |
-| `tax_calc_forfettario` | Calcola l'imposta sostitutiva (le tasse da pagare)        |
-| `invoice_preview`      | Simula una fattura: controlla bollo, limiti e numerazione |
-| `inps_due`             | Calcola i contributi INPS dovuti                          |
-| `tax_schedule`         | Genera lo scadenziario (quando pagare cosa)               |
-
-### 3. Strumenti di Scrittura (Con Approvazione)
-
-Modificano i tuoi dati. **Richiedono sempre la tua conferma esplicita.**
-
-| Strumento             | Cosa fa                                     |
-| --------------------- | ------------------------------------------- |
-| `invoice_issue`       | Emette una fattura (assegna numero e salva) |
-| `import_invoice_xml`  | Importa una fattura elettronica esistente   |
-| `record_payment`      | Registra un incasso (su una fattura emessa) |
-| `record_tax_payment`  | Registra un pagamento F24 (tasse)           |
-| `record_inps_payment` | Registra un pagamento F24 (INPS)            |
-| `upsert_profile`      | Modifica i tuoi dati o quelli dei clienti   |
-
-Questi strumenti hanno una doppia sicurezza:
-
-1.  **UX Gate**: Ti mostrano un'anteprima e aspettano il tuo click.
-2.  **Correctness Gate**: Il server ricontrolla tutto prima di salvare, per evitare errori anche se tu clicchi OK.
+| Modalità  | Scopo                                               | Strumenti Attivi                               |
+| :-------- | :-------------------------------------------------- | :--------------------------------------------- |
+| `general` | Consultazione stato, analisi fiscale, Q&A normativo | Full Access                                    |
+| `invoice` | Workflow di fatturazione attiva                     | Scoped: Ricerca anagrafica, Preview, Emissione |
+| `import`  | Ingestione dati (XML legacy)                        | Scoped: Parser XML, Ledger Commit              |
 
 ---
 
-## Il "Rulepack" (Le Regole del Gioco)
+## Sistema di Tooling
 
-L'AI non impara le leggi a memoria (potrebbe allucinare). Legge un file JSON (`config/rules/forfettario.rulepack.json`) che contiene le regole aggiornate:
+L'agente interagisce con il sistema tramite interfacce funzionali tipizzate, suddivise per livello di sicurezza (Safety Tiering):
 
-- **Soglie**: Limite 85.000€ (se superi esci l'anno dopo) e 100.000€ (se superi esci subito).
-- **Fatturazione**: Codici obbligatori (RF19, N2.2), regole sul bollo (2€ se > 77,47€).
-- **Tasse**: Aliquote (5% start-up o 15% standard) e deducibilità INPS.
-- **INPS**: Aliquote Gestione Separata aggiornate anno per anno.
+### 1. Read Tools (Side-Effect Free)
 
-Il sistema controlla anche la "freschezza" delle regole e ti avvisa se sono vecchie di più di 6 mesi.
+Operazioni di sola lettura sicure per esecuzione autonoma.
+
+| Strumento                 | Funzione                                                                             |
+| :------------------------ | :----------------------------------------------------------------------------------- |
+| `get_state`               | Recupera lo snapshot corrente del ledger (fatturato, incassato, esposizione fiscale) |
+| `get_dashboard`           | Genera la vista sintetica in markdown per la UI                                      |
+| `get_rulepack`            | Accede alle definizioni normative (soglie, aliquote, metadati)                       |
+| `get_profile`             | Recupera i dati anagrafici e fiscali dell'utente                                     |
+| `profile_readiness_check` | Valida la completezza del profilo fiscale                                            |
+| `clients_list/search`     | Interroga il database anagrafico clienti                                             |
+
+### 2. Compute Tools (Deterministic)
+
+Motori di calcolo puri. Garantiscono riproducibilità e precisione decimale (nessuna inferenza probabilistica).
+
+| Strumento              | Funzione                                                                     |
+| :--------------------- | :--------------------------------------------------------------------------- |
+| `tax_calc_forfettario` | Motore di calcolo imposta sostitutiva e deduzioni                            |
+| `invoice_preview`      | Pre-validatore fattura: verifica soglie, calcolo bollo, next-hop numerazione |
+| `inps_due`             | Calcolatore contributivo (Gestione Separata)                                 |
+| `tax_schedule`         | Generatore scadenziario fiscale (Saldo/Acconti)                              |
+
+### 3. Write Tools (Approval Gated)
+
+Operazioni che mutano lo stato del ledger. **Richiedono token di approvazione esplicito.**
+
+| Strumento             | Funzione                                                                 |
+| :-------------------- | :----------------------------------------------------------------------- |
+| `invoice_issue`       | Transazione atomica di emissione (assegnazione protocollo + persistenza) |
+| `import_invoice_xml`  | Ingestione e normalizzazione di FatturaPA esistenti                      |
+| `record_payment`      | Registrazione incasso (cash basis accounting)                            |
+| `record_tax_payment`  | Registrazione versamenti F24 (Erario)                                    |
+| `record_inps_payment` | Registrazione versamenti F24 (Previdenza)                                |
+| `upsert_profile`      | Gestione anagrafica utente/clienti                                       |
+
+Questi strumenti implementano un modello di sicurezza a doppio livello:
+
+1.  **UX Gate**: Interruzione del flusso per conferma utente (Human-in-the-Loop).
+2.  **Correctness Gate**: Validazione server-side pre-commit (Business Logic Validation).
 
 ---
 
-## I Dati (Data Flow)
+## Rulepack: Single Source of Truth
 
-Tutto ciò che succede viene salvato in un file CSV (`data/ledger/journal.csv`). È come un libro mastro: non si cancella mai nulla, si aggiungono solo righe.
+L'architettura disaccoppia la logica dell'agente dalle regole fiscali. Il file `config/rules/forfettario.rulepack.json` funge da **Single Source of Truth** per la compliance:
 
-Da questo file, il sistema ricostruisce in ogni momento la tua situazione aggiornata (`state.json`): fatturato annuo, incassato, tasse pagate, ecc.
+- **Soglie Dimensionali**: €85k (Soft Cap - uscita differita), €100k (Hard Cap - cessazione immediata).
+- **Protocolli di Fatturazione**: Codici RF19/N2.2, logica marca da bollo (€2.00 > €77.47), diciture di legge.
+- **Parametri Fiscali**: Coefficienti di redditività ATECO, aliquote sostitutive (5%/15%), deducibilità INPS.
+- **Previdenza**: Aliquote Gestione Separata indicizzate per anno fiscale.
+
+Il sistema implementa un controllo di **Freshness** sui metadati del rulepack, allertando l'utente in caso di definizioni normative obsolete (> 6 mesi).
+
+---
+
+## Data Flow & Persistenza
+
+Il sistema utilizza un'architettura **Event Sourcing** su file system locale:
+
+1.  **Ledger (Append-Only)**: Ogni mutazione di stato è un evento immutabile registrato in `data/ledger/journal.csv`.
+2.  **Derived State**: Lo stato corrente (`state.json`) è una proiezione effimera ricostruita processando sequenzialmente il ledger.
 
 ---
 
 ## Per iniziare (Quickstart)
+
+> **Nota Local-First**: Geminiano è progettato per l'esecuzione locale (`localhost`). Non richiede database esterni o infrastrutture cloud complesse (eccetto la chiamata API al modello).
 
 1.  Installa le dipendenze:
 
@@ -166,43 +169,41 @@ Da questo file, il sistema ricostruisce in ogni momento la tua situazione aggior
     GOOGLE_GENERATIVE_AI_API_KEY="LA_TUA_CHIAVE_GOOGLE_AI_STUDIO"
     ```
 
-3.  Avvia il server:
+3.  Avvia il server di sviluppo:
     ```bash
     bun run dev
     ```
+    L'interfaccia sarà disponibile su [http://localhost:3000](http://localhost:3000).
 
 ## Gestione Dati e Privacy
 
-I tuoi dati sono solo tuoi, salvati nella cartella `data/`. Questa cartella è ignorata da Git, quindi non rischi di pubblicarla per sbaglio.
+I dati risiedono esclusivamente in `data/` (gitignored).
 
-Se vuoi fare pulizia:
+| Comando                 | Scope                    | Effetto                                                                            |
+| :---------------------- | :----------------------- | :--------------------------------------------------------------------------------- |
+| `bun run data:wipe`     | Ledger, Logs, Drafts     | **Soft Reset**: Elimina transazioni ma mantiene configurazione (Profilo, Rulepack) |
+| `bun run data:wipe:all` | Intera directory `data/` | **Factory Reset**: Elimina tutto, inclusa identità fiscale                         |
 
-| Comando                 | Cosa fa                            | Cosa mantiene                                 |
-| :---------------------- | :--------------------------------- | :-------------------------------------------- |
-| `bun run data:wipe`     | Cancella movimenti, log e bozze    | **Mantiene** il tuo profilo e le impostazioni |
-| `bun run data:wipe:all` | **Cancella tutto** (Factory Reset) | Niente                                        |
+## Gestione Errori e Compliance
 
-Usa `data:wipe` se vuoi cancellare tutte le fatture di prova ma non vuoi reinserire i tuoi dati personali.
+Il sistema adotta una politica di **Fail-Closed** per le violazioni normative.
 
-## Codici Errore Comuni
+| Codice Errore        | Severità     | Descrizione Tecnica                                                                             |
+| :------------------- | :----------- | :---------------------------------------------------------------------------------------------- |
+| `THRESHOLD_HARD_CAP` | **Blocking** | Rilevato superamento soglia €100k. Inibizione emissione fattura per decadenza immediata regime. |
+| `THRESHOLD_SOFT_CAP` | Warning      | Superamento soglia €85k. Flag per transizione a regime ordinario anno n+1.                      |
+| `MISSING_BOLLO`      | Reject       | Mancata applicazione bollo virtuale su importo > €77.47 (DPR 642/72).                           |
+| `WRONG_REGIME`       | Reject       | Rilevato codice regime incompatibile (Atteso: RF19).                                            |
+| `OUT_OF_SCOPE`       | Escalate     | Operazione non supportata dal rulepack corrente (es. Intrastat, Reverse Charge).                |
 
-Il sistema usa codici standard per spiegarti perché blocca un'operazione:
+## Cosa NON fa ancora (Out of Scope)
 
-| Codice               | Cosa significa                                                                        |
-| :------------------- | :------------------------------------------------------------------------------------ |
-| `THRESHOLD_HARD_CAP` | Stai superando i 100k€. Ti fermiamo perché usciresti dal forfettario istantaneamente. |
-| `THRESHOLD_SOFT_CAP` | Hai superato gli 85k€. Puoi continuare, ma dall'anno prossimo sarai in ordinario.     |
-| `MISSING_BOLLO`      | Manca la marca da bollo su una fattura superiore a 77,47€.                            |
-| `WRONG_REGIME`       | Stai usando un codice regime sbagliato (devi usare RF19).                             |
-| `OUT_OF_SCOPE`       | Operazione complessa (es. estero, dipendenti) che richiede un commercialista vero.    |
+Per design, Geminiano **non gestisce** scenari che richiedono discrezionalità interpretativa o compliance complessa:
 
-## Cosa NON fa (Limiti)
-
-Geminiano è ottimizzato per il caso standard. Alza le mani e ti manda dal commercialista se:
-
-- Fai operazioni con l'estero (Intrastat, VIES, ecc.).
-- Hai dipendenti.
-- Compri/vendi immobili o fai trading finanziario.
+- Operazioni Estere (Intrastat, VIES, Dogana)
+- Gestione Personale Dipendente
+- Cespiti e Ammortamenti
+- Trading/Plusvalenze Finanziarie
 
 ## Contribuire
 
