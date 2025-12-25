@@ -1,6 +1,6 @@
-# Dott. Geminiano
+# Dr. Geminiano - Your AI Accountant
 
-🇮🇹 **[Leggi in italiano](README.it.md)**
+🇮🇹 **[Leggi in italiano](README.md)**
 
 TL;DR: An open-source, local-first "autonomous CFO" for Italian freelancers operating under "Partita IVA" (VAT registration) with the "regime forfettario" (flat-rate tax regime). It helps you import and issue invoices, track payments, and estimate taxes with an AI agent you can supervise.
 

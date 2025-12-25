@@ -1,6 +1,6 @@
-# Dott. Geminiano - il tuo commercialista AI
+# Dott. Geminiano - Il commercialista AI
 
-🇬🇧 **[Read in English](README.md)**
+🇬🇧 **[Read in English](README.en.md)**
 
 TL;DR: Un "commercialista autonomo" open-source e local-first pensato per i forfettari italiani. Ti aiuta a importare ed emettere fatture, tenere traccia degli incassi e stimare le tasse grazie a un agente AI che lavora sotto la tua supervisione.
 
@@ -34,7 +34,7 @@ Geminiano affronta un problema diverso: la **conformità fiscale** (compliance).
 | Rischio abusi      | Clienti che "tirano" il prezzo | Minimo (è un tool per uso proprio) |
 | Conseguenze errori | Perdita di soldi               | Sanzioni fiscali                   |
 
-La domanda quindi cambia: non "l'AI sa fare business?", ma **"qual è il giusto equilibrio tra la flessibilità dell'AI e la rigidità delle leggi fiscali?"**
+La domanda quindi cambia: non "l'AI sa fare business?", ma **"qual è il giusto equilibrio tra l'intelligenza spesso imprevedibile dell'AI e la rigidità ferrea delle leggi fiscali?"**
 
 L'agente deve essere flessibile per:
 
