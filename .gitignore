@@ -1,0 +1,27 @@
+node_modules
+.next
+.cursor
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.development
+.env.test
+.env.production
+
+# Build outputs
+.next/
+dist/
+build/
+
+# Dependency directories
+node_modules/
+
+# Static exports (if you ever use them)
+out/
+
+# Local runtime data (contains PII: invoices, clients, ledger, logs, drafts)
+data/
+invoices/
+*.tsbuildinfo

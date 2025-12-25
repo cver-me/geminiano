@@ -1,0 +1,518 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "forfettario-rulepack-v1",
+  "title": "Forfettario Rulepack Schema",
+  "description": "JSON Schema for Italian forfettario regime compliance rules",
+  "type": "object",
+  "required": [
+    "rulepack_id",
+    "version",
+    "regime",
+    "thresholds",
+    "invoice_rules",
+    "tax_calculation"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Reference to this schema file"
+    },
+    "rulepack_id": {
+      "type": "string",
+      "description": "Unique identifier for this rulepack",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version of the rulepack",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "effective_from": {
+      "type": "string",
+      "format": "date",
+      "description": "Date from which these rules are effective (YYYY-MM-DD)"
+    },
+    "regime": {
+      "type": "string",
+      "const": "forfettario",
+      "description": "Tax regime this rulepack applies to"
+    },
+    "source_authority": {
+      "type": "string",
+      "description": "Primary authority for these rules"
+    },
+    "freshness": {
+      "type": "object",
+      "description": "Metadata about rule freshness and validation",
+      "properties": {
+        "validated_on": {
+          "type": "string",
+          "format": "date",
+          "description": "Date when rules were last validated against official sources"
+        },
+        "sources_checked": {
+          "type": "array",
+          "items": { "type": "string", "format": "uri" },
+          "description": "URLs of official sources checked"
+        },
+        "max_age_days_recommended": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Recommended maximum days before re-validation"
+        },
+        "next_review_trigger": {
+          "type": "string",
+          "description": "Event or date that should trigger next review"
+        }
+      },
+      "required": ["validated_on"]
+    },
+    "thresholds": {
+      "type": "object",
+      "description": "Revenue thresholds for forfettario regime",
+      "required": ["soft_cap", "hard_cap"],
+      "properties": {
+        "revenue_basis": {
+          "type": "object",
+          "properties": {
+            "default": {
+              "type": "string",
+              "enum": ["collected", "invoiced"]
+            },
+            "description": { "type": "string" },
+            "source": { "type": "string", "format": "uri" }
+          }
+        },
+        "soft_cap": {
+          "$ref": "#/definitions/threshold"
+        },
+        "hard_cap": {
+          "$ref": "#/definitions/threshold"
+        },
+        "warning_threshold": {
+          "$ref": "#/definitions/threshold"
+        }
+      }
+    },
+    "invoice_rules": {
+      "type": "object",
+      "description": "Rules for invoice generation and validation",
+      "required": ["regime_fiscale", "vat", "bollo"],
+      "properties": {
+        "regime_fiscale": {
+          "type": "object",
+          "required": ["code"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^RF\\d{2}$",
+              "description": "Regime fiscale code (RF19 for forfettario)"
+            },
+            "description": { "type": "string" },
+            "xml_path": { "type": "string" },
+            "required": { "type": "boolean" },
+            "source": { "type": "string", "format": "uri" }
+          }
+        },
+        "vat": {
+          "type": "object",
+          "required": ["natura"],
+          "properties": {
+            "aliquota": { "type": "string" },
+            "natura": {
+              "type": "string",
+              "pattern": "^N\\d+(\\.\\d+)?$",
+              "description": "VAT nature code (N2.2 for forfettario)"
+            },
+            "natura_description": { "type": "string" },
+            "source": { "type": "string", "format": "uri" }
+          }
+        },
+        "ritenuta": {
+          "type": "object",
+          "properties": {
+            "required": { "type": "boolean" },
+            "omit_block": { "type": "boolean" },
+            "note": { "type": "string" }
+          }
+        },
+        "bollo": {
+          "type": "object",
+          "required": ["threshold"],
+          "properties": {
+            "threshold": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Amount threshold above which bollo is required"
+            },
+            "currency": { "type": "string" },
+            "implementation": { "type": "string" },
+            "xml_element": { "type": "string" },
+            "xml_structure": {
+              "type": "object",
+              "properties": {
+                "BolloVirtuale": { "type": "string" },
+                "ImportoBollo": { "type": "string" }
+              }
+            },
+            "note": { "type": "string" },
+            "payment_method": { "type": "string" },
+            "payment_code": { "type": "string" },
+            "source": { "type": "string", "format": "uri" },
+            "source_date": { "type": "string", "format": "date" }
+          }
+        },
+        "legal_wording": {
+          "type": "object",
+          "properties": {
+            "required": { "type": "boolean" },
+            "templates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "text"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "text": { "type": "string" },
+                  "note": { "type": "string" }
+                }
+              }
+            },
+            "default_template": { "type": "string" },
+            "placement": {
+              "type": "object",
+              "properties": {
+                "preferred": { "type": "string" },
+                "alternative": { "type": "string" }
+              }
+            }
+          }
+        },
+        "numbering": {
+          "type": "object",
+          "properties": {
+            "scope": { "type": "string" },
+            "assignment_timing": { "type": "string" },
+            "system_invariant": { "type": "string" },
+            "gaps_allowed": { "type": "boolean" },
+            "year_reset": { "type": "boolean" },
+            "format": {
+              "type": "object",
+              "properties": {
+                "pattern": { "type": "string" },
+                "example": { "type": "string" },
+                "note": { "type": "string" }
+              }
+            },
+            "series": {
+              "type": "object",
+              "properties": {
+                "default": { "type": ["string", "null"] },
+                "note": { "type": "string" }
+              }
+            }
+          }
+        },
+        "credit_note": {
+          "type": "object",
+          "description": "Defaults for credit note generation",
+          "properties": {
+            "document_type": {
+              "type": "string",
+              "pattern": "^TD\\d{2}$",
+              "description": "Document type code (TD04 for credit notes)"
+            },
+            "document_type_description": { "type": "string" },
+            "default_series": { "type": "string" },
+            "default_series_note": { "type": "string" },
+            "regime_fiscale": { "type": "string" },
+            "natura": { "type": "string" },
+            "bollo_required_if_above_threshold": { "type": "boolean" },
+            "source": { "type": "string", "format": "uri" }
+          }
+        }
+      }
+    },
+    "xml_spec": {
+      "type": "object",
+      "description": "FatturaPA XML specification details",
+      "properties": {
+        "format": { "type": "string" },
+        "format_version": { "type": "string" },
+        "transmission_format": { "type": "string" },
+        "transmission_format_description": { "type": "string" },
+        "agenzia_spec_version": { "type": "string" },
+        "schema_sources": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "format": "uri" }
+        },
+        "required_nodes_forfettario": {
+          "type": "object",
+          "properties": {
+            "RegimeFiscale": { "type": "string" },
+            "Natura": { "type": "string" },
+            "Aliquota": { "type": "string" },
+            "Imposta": { "type": "string" }
+          }
+        },
+        "conditional_nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "condition": { "type": "string" },
+              "content": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "tax_calculation": {
+      "type": "object",
+      "description": "Tax calculation rules",
+      "required": ["substitute_tax", "inps"],
+      "properties": {
+        "substitute_tax": {
+          "type": "object",
+          "required": ["rates"],
+          "properties": {
+            "rates": {
+              "type": "object",
+              "required": ["startup", "standard"],
+              "properties": {
+                "startup": {
+                  "$ref": "#/definitions/taxRate"
+                },
+                "standard": {
+                  "$ref": "#/definitions/taxRate"
+                }
+              }
+            },
+            "base": { "type": "string" },
+            "payments": {
+              "type": "object",
+              "description": "Saldo/acconti payment rules",
+              "properties": {
+                "minimum_for_acconti": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Minimum tax amount to trigger acconti requirement"
+                },
+                "minimum_for_acconti_note": { "type": "string" },
+                "method_default": {
+                  "type": "string",
+                  "enum": ["storico", "previsionale"]
+                },
+                "method_note": { "type": "string" },
+                "schedule_storico": {
+                  "type": "array",
+                  "items": { "$ref": "#/definitions/paymentScheduleItem" }
+                },
+                "schedule_previsionale_note": { "type": "string" },
+                "july_deferral": {
+                  "type": "object",
+                  "properties": {
+                    "deadline_day": { "type": "integer" },
+                    "surcharge": { "type": "number" },
+                    "surcharge_note": { "type": "string" }
+                  }
+                },
+                "sources": {
+                  "type": "array",
+                  "items": { "type": "string", "format": "uri" }
+                }
+              }
+            }
+          }
+        },
+        "inps": {
+          "type": "object",
+          "required": ["gestione_separata"],
+          "properties": {
+            "note": { "type": "string" },
+            "source": { "type": "string" },
+            "gestione_separata": {
+              "$ref": "#/definitions/inpsScheme"
+            }
+          }
+        },
+        "coefficient": {
+          "type": "object",
+          "properties": {
+            "note": { "type": "string" },
+            "source": { "type": "string" },
+            "examples": {
+              "type": "object",
+              "additionalProperties": { "type": "number" }
+            }
+          }
+        },
+        "deductible_expenses": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "not_allowed": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "note": { "type": "string" }
+          }
+        }
+      }
+    },
+    "out_of_scope": {
+      "type": "object",
+      "properties": {
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "description"],
+            "properties": {
+              "id": { "type": "string" },
+              "description": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        },
+        "action": { "type": "string" }
+      }
+    },
+    "error_codes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["severity", "message"],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "block",
+              "reject",
+              "requires_acknowledgement",
+              "escalate",
+              "warning"
+            ]
+          },
+          "acknowledgement_key": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "threshold": {
+      "type": "object",
+      "required": ["amount"],
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "default": "EUR"
+        },
+        "effect": {
+          "type": "string",
+          "enum": ["exit_next_year", "immediate_cessation", "warning_only"]
+        },
+        "description": { "type": "string" },
+        "source": { "type": "string", "format": "uri" },
+        "source_date": { "type": "string", "format": "date" }
+      }
+    },
+    "taxRate": {
+      "type": "object",
+      "required": ["rate"],
+      "properties": {
+        "rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "percentage": { "type": "string" },
+        "duration_years": { "type": "integer" },
+        "conditions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "paymentScheduleItem": {
+      "type": "object",
+      "required": ["id", "month", "day", "description"],
+      "properties": {
+        "id": { "type": "string" },
+        "month": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        },
+        "description": { "type": "string" },
+        "portion": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "base": { "type": "string" },
+        "calculation": { "type": "string" },
+        "note": { "type": "string" },
+        "year_offset": {
+          "type": "integer",
+          "description": "Offset from payment year (e.g., 1 means next year)"
+        }
+      }
+    },
+    "inpsScheme": {
+      "type": "object",
+      "required": ["rates_by_year"],
+      "properties": {
+        "description": { "type": "string" },
+        "rates_by_year": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["rate"],
+            "properties": {
+              "rate": { "type": "number" }
+            }
+          }
+        },
+        "deadlines": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string" },
+            "schedule": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["month", "day", "description", "portion"],
+                "properties": {
+                  "month": { "type": "integer" },
+                  "day": { "type": "integer" },
+                  "description": { "type": "string" },
+                  "portion": { "type": "number" },
+                  "year_offset": { "type": "integer" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "inpsSchemeWithMinimale": {
+      "type": "object",
+      "description": "Deprecated: artigiani/commercianti schemes are out of scope (gestione_separata only).",
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,371 @@
+{
+  "$schema": "./rulepack.schema.json",
+  "rulepack_id": "forfettario_v1",
+  "version": "1.2.0",
+  "effective_from": "2024-01-01",
+  "regime": "forfettario",
+  "source_authority": "Agenzia delle Entrate",
+
+  "freshness": {
+    "validated_on": "2025-12-15",
+    "sources_checked": [
+      "https://www.agenziaentrate.gov.it/portale/-/cs-5-dicembre-2023",
+      "https://www.agenziaentrate.gov.it/portale/documents/20143/9110102/Risposta%2Bn.%2B149_2025",
+      "https://www.agenziaentrate.gov.it/portale/documents/20143/3394067/Guida_Bollo_sulle_fatture_elettroniche2024.pdf"
+    ],
+    "max_age_days_recommended": 180,
+    "next_review_trigger": "Before January 1st of each year (annual rate updates)"
+  },
+
+  "source_cache_policy": "Archive PDFs in /archive/sources/ for audit reproducibility",
+
+  "thresholds": {
+    "revenue_basis": {
+      "default": "collected",
+      "description": "Forfettario thresholds are based on compensi percepiti (cash basis)",
+      "source": "https://www.agenziaentrate.gov.it/portale/web/guest/regime-forfetario"
+    },
+    "soft_cap": {
+      "amount": 85000,
+      "currency": "EUR",
+      "effect": "exit_next_year",
+      "description": "Exceeding €85,000 triggers exit from forfettario starting the following fiscal year",
+      "source": "https://www.agenziaentrate.gov.it/portale/-/cs-5-dicembre-2023",
+      "source_date": "2023-12-05"
+    },
+    "hard_cap": {
+      "amount": 100000,
+      "currency": "EUR",
+      "effect": "immediate_cessation",
+      "description": "Exceeding €100,000 triggers IMMEDIATE cessation of forfettario regime with VAT implications from the moment of exceedance",
+      "source": "https://www.agenziaentrate.gov.it/portale/documents/20143/9110102/Risposta%2Bn.%2B149_2025",
+      "source_date": "2025-01-01"
+    },
+    "warning_threshold": {
+      "amount": 80000,
+      "currency": "EUR",
+      "effect": "warning_only",
+      "description": "Approaching limit - advisory warning"
+    }
+  },
+
+  "invoice_rules": {
+    "regime_fiscale": {
+      "code": "RF19",
+      "description": "Regime forfettario",
+      "xml_path": "FatturaElettronicaHeader/CedentePrestatore/DatiAnagrafici/RegimeFiscale",
+      "required": true,
+      "source": "https://www.fatturapa.gov.it/it/norme-e-regole/documentazione-fe/"
+    },
+    "vat": {
+      "aliquota": "0.00",
+      "natura": "N2.2",
+      "natura_description": "Non soggette - altri casi (Art. 1, co. 54-89, L. 190/2014)",
+      "source": "https://www.agenziaentrate.gov.it/portale/web/guest/regime-forfetario"
+    },
+    "ritenuta": {
+      "required": false,
+      "omit_block": true,
+      "note": "Forfettari are exempt from ritenuta d'acconto. Omit DatiRitenuta block entirely from XML."
+    },
+    "bollo": {
+      "threshold": 77.47,
+      "currency": "EUR",
+      "implementation": "bollo_virtuale",
+      "xml_element": "DatiBollo",
+      "xml_structure": {
+        "BolloVirtuale": "SI",
+        "ImportoBollo": "2.00"
+      },
+      "note": "BolloVirtuale=SI is the decisive constraint per Agenzia. ImportoBollo is populated for completeness but not relied upon for validation.",
+      "payment_method": "F24_quarterly",
+      "payment_code": "2501",
+      "source": "https://www.agenziaentrate.gov.it/portale/documents/20143/3394067/Guida_Bollo_sulle_fatture_elettroniche2024.pdf",
+      "source_date": "2024-01-01"
+    },
+    "legal_wording": {
+      "required": true,
+      "templates": [
+        {
+          "id": "standard",
+          "text": "Operazione effettuata ai sensi dell'articolo 1, commi da 54 a 89, della Legge n. 190/2014 e successive modificazioni.",
+          "note": "Minimum required reference"
+        },
+        {
+          "id": "with_ritenuta_exemption",
+          "text": "Operazione effettuata ai sensi dell'articolo 1, commi da 54 a 89, della Legge n. 190/2014 e successive modificazioni. Si richiede la non applicazione della ritenuta alla fonte a titolo d'acconto ai sensi del comma 67.",
+          "note": "Includes explicit ritenuta exemption request - recommended for B2B"
+        }
+      ],
+      "default_template": "with_ritenuta_exemption",
+      "placement": {
+        "preferred": "Causale",
+        "alternative": "AltriDatiGestionali"
+      }
+    },
+    "numbering": {
+      "scope": "per_year_per_series",
+      "assignment_timing": "on_finalization",
+      "system_invariant": "Finalized invoices must be contiguous per (year, series). This is a product invariant, not a legal requirement.",
+      "gaps_allowed": false,
+      "year_reset": true,
+      "format": {
+        "pattern": "{number}/{year}",
+        "example": "1/2024",
+        "note": "Format is flexible; this is a common convention"
+      },
+      "series": {
+        "default": null,
+        "note": "Optional series prefix (e.g., 'A', 'FT') if using multiple series"
+      }
+    },
+    "credit_note": {
+      "document_type": "TD04",
+      "document_type_description": "Nota di credito",
+      "default_series": "NC",
+      "default_series_note": "Separate series for credit notes is common practice but not legally required",
+      "regime_fiscale": "RF19",
+      "natura": "N2.2",
+      "bollo_required_if_above_threshold": true,
+      "source": "https://www.fatturapa.gov.it/it/norme-e-regole/documentazione-fe/"
+    }
+  },
+
+  "xml_spec": {
+    "format": "FatturaPA",
+    "format_version": "1.2.2",
+    "transmission_format": "FPR12",
+    "transmission_format_description": "Fattura verso privati (B2B/B2C)",
+    "agenzia_spec_version": "1.9",
+    "schema_sources": {
+      "fatturapa": "https://www.fatturapa.gov.it/it/norme-e-regole/documentazione-fe/",
+      "agenzia_specifiche": "https://www.agenziaentrate.gov.it/portale/web/guest/specifiche-tecniche-fatturazione-elettronica"
+    },
+    "required_nodes_forfettario": {
+      "RegimeFiscale": "RF19",
+      "Natura": "N2.2",
+      "Aliquota": "0.00",
+      "Imposta": "0.00"
+    },
+    "conditional_nodes": {
+      "DatiBollo": {
+        "condition": "invoice_total > 77.47",
+        "content": {
+          "BolloVirtuale": "SI",
+          "ImportoBollo": "2.00"
+        }
+      }
+    }
+  },
+
+  "tax_calculation": {
+    "substitute_tax": {
+      "rates": {
+        "startup": {
+          "rate": 0.05,
+          "percentage": "5%",
+          "duration_years": 5,
+          "conditions": [
+            "New activity (not continuation of previous)",
+            "No previous forfettario usage",
+            "First 5 years from start"
+          ]
+        },
+        "standard": {
+          "rate": 0.15,
+          "percentage": "15%"
+        }
+      },
+      "base": "taxable_income_after_coefficient_and_inps",
+      "payments": {
+        "minimum_for_acconti": 257.52,
+        "minimum_for_acconti_note": "If tax due < €257.52, no acconti required (only saldo next year)",
+        "method_default": "storico",
+        "method_note": "storico = based on prior year tax; previsionale = based on estimated current year (risky - 30% penalty if underestimated)",
+        "schedule_storico": [
+          {
+            "id": "saldo_prev_year",
+            "month": 6,
+            "day": 30,
+            "description": "Saldo imposta anno precedente",
+            "calculation": "prior_year_tax_due - prior_year_acconti_paid",
+            "note": "Balance due for prior fiscal year (year-1). Can pay by July 30 with 0.4% surcharge."
+          },
+          {
+            "id": "acconto_1",
+            "month": 6,
+            "day": 30,
+            "description": "Acconto imposta 1° rata (50%)",
+            "portion": 0.5,
+            "base": "prior_year_tax",
+            "note": "First acconto for current year, calculated on 100% of prior year's tax. Can pay by July 30 with 0.4% surcharge."
+          },
+          {
+            "id": "acconto_2",
+            "month": 11,
+            "day": 30,
+            "description": "Acconto imposta 2° rata (50%)",
+            "portion": 0.5,
+            "base": "prior_year_tax",
+            "note": "Second acconto for current year. If total acconti > actual tax, excess is refunded in next year's saldo."
+          }
+        ],
+        "schedule_previsionale_note": "Same deadlines as storico, but amounts based on estimated current year income. Use only if certain income will be lower (e.g., closing business).",
+        "july_deferral": {
+          "deadline_day": 30,
+          "surcharge": 0.004,
+          "surcharge_note": "0.4% maggiorazione for paying saldo/1° acconto by July 30 instead of June 30"
+        },
+        "sources": [
+          "https://www.agenziaentrate.gov.it/portale/web/guest/modello-redditi-pf",
+          "https://www.fiscozen.it/guide/regime-forfettario-tasse"
+        ]
+      }
+    },
+    "inps": {
+      "note": "INPS contribution rates by scheme and year. Updated annually via INPS circolare.",
+      "source": "INPS circolare annuale (typically published in January/February)",
+      "gestione_separata": {
+        "description": "For freelancers/consultants without other pension coverage",
+        "rates_by_year": {
+          "2024": { "rate": 0.2607 },
+          "2025": { "rate": 0.2614 }
+        },
+        "deadlines": {
+          "type": "acconto_saldo",
+          "schedule": [
+            {
+              "month": 6,
+              "day": 30,
+              "description": "Acconto 1° rata (40%)",
+              "portion": 0.4
+            },
+            {
+              "month": 11,
+              "day": 30,
+              "description": "Acconto 2° rata (40%)",
+              "portion": 0.4
+            },
+            {
+              "month": 6,
+              "day": 30,
+              "description": "Saldo anno precedente (20%)",
+              "portion": 0.2,
+              "year_offset": 1
+            }
+          ]
+        }
+      }
+    },
+    "coefficient": {
+      "note": "Determined by ATECO code, stored in profile.json",
+      "source": "Allegato 4 to L. 190/2014",
+      "examples": {
+        "62.01.00": 0.67,
+        "62.02.00": 0.67,
+        "70.22.09": 0.78,
+        "74.10.21": 0.78
+      }
+    },
+    "deductible_expenses": {
+      "allowed": ["inps_contributions"],
+      "not_allowed": [
+        "business_lunches",
+        "travel",
+        "equipment",
+        "office_rent",
+        "subscriptions",
+        "professional_development"
+      ],
+      "note": "Forfettario uses coefficient instead of actual expense deduction"
+    }
+  },
+
+  "out_of_scope": {
+    "categories": [
+      {
+        "id": "cross_border_b2b",
+        "description": "B2B transactions with EU/non-EU businesses",
+        "reason": "Requires VIES, reverse charge, or customs handling"
+      },
+      {
+        "id": "intra_eu_vat",
+        "description": "Intra-EU VAT with VIES registration",
+        "reason": "Complex VAT rules outside forfettario scope"
+      },
+      {
+        "id": "employees",
+        "description": "Hiring employees or collaborators",
+        "reason": "Forfettario has strict limits on subordinate work costs"
+      },
+      {
+        "id": "goods_sales",
+        "description": "Selling physical goods (if primarily service-based)",
+        "reason": "Different ATECO and coefficient implications"
+      },
+      {
+        "id": "real_estate",
+        "description": "Real estate transactions",
+        "reason": "Special VAT and registry tax rules"
+      },
+      {
+        "id": "financial_instruments",
+        "description": "Trading securities, crypto, etc.",
+        "reason": "Capital gains tax, not business income"
+      }
+    ],
+    "action": "ESCALATE_TO_HUMAN"
+  },
+
+  "error_codes": {
+    "THRESHOLD_HARD_CAP": {
+      "severity": "block",
+      "message": "Invoice would exceed €100,000 hard cap. Immediate regime cessation required."
+    },
+    "THRESHOLD_SOFT_CAP": {
+      "severity": "requires_acknowledgement",
+      "acknowledgement_key": "SOFT_CAP_EXCEEDED",
+      "message": "Invoice would exceed €85,000 soft cap. You will exit forfettario next year."
+    },
+    "MISSING_BOLLO": {
+      "severity": "reject",
+      "message": "Invoice > €77.47 requires DatiBollo with BolloVirtuale: SI"
+    },
+    "WRONG_REGIME_FISCALE": {
+      "severity": "reject",
+      "message": "Forfettario invoices must have RegimeFiscale RF19"
+    },
+    "WRONG_NATURA": {
+      "severity": "reject",
+      "message": "Forfettario invoices must use Natura N2.2"
+    },
+    "WRONG_ALIQUOTA": {
+      "severity": "reject",
+      "message": "Forfettario invoices must have Aliquota 0.00"
+    },
+    "RITENUTA_PRESENT": {
+      "severity": "reject",
+      "message": "Forfettario invoices must not include DatiRitenuta"
+    },
+    "MISSING_LEGAL_WORDING": {
+      "severity": "reject",
+      "message": "Invoice must include L. 190/2014 reference in Causale"
+    },
+    "SEQUENCE_GAP": {
+      "severity": "reject",
+      "message": "Invoice number sequence has gap. Expected: {expected}, got: {actual}"
+    },
+    "MATH_DIVERGENCE": {
+      "severity": "reject",
+      "message": "Proposal amounts do not match tool outputs"
+    },
+    "DEDUCTION_ATTEMPTED": {
+      "severity": "reject",
+      "message": "Forfettario does not allow expense deductions (except INPS)"
+    },
+    "OUT_OF_SCOPE": {
+      "severity": "escalate",
+      "message": "This operation requires human commercialista review"
+    }
+  }
+}
